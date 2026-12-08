@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Education } from "@portafolio/models";
 import type { ToolDefinition } from "./types";
 
-const inputSchema = {
+export const inputSchema = {
   institution: z.string().min(1).describe("Nombre de la institución."),
   degree: z.string().min(1).describe("Título/nombre del programa (ej. 'Ingeniería de Sistemas')."),
   fieldOfStudy: z.string().optional().describe("Campo de estudio, si es distinto del título."),

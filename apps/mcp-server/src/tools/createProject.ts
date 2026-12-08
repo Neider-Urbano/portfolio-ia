@@ -3,7 +3,7 @@ import { Project } from "@portafolio/models";
 import { slugify } from "../lib/slugify";
 import type { ToolDefinition } from "./types";
 
-const inputSchema = {
+export const inputSchema = {
   title: z.string().min(1).describe("Título del proyecto."),
   summary: z.string().min(1).describe("Resumen corto (1-2 líneas) para la tarjeta del proyecto."),
   description: z.string().min(1).describe("Descripción completa del proyecto."),

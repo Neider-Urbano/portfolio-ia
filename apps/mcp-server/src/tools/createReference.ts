@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Reference } from "@portafolio/models";
 import type { ToolDefinition } from "./types";
 
-const inputSchema = {
+export const inputSchema = {
   name: z.string().min(1).describe("Nombre de la persona que da la referencia."),
   role: z.string().min(1).describe("Cargo de esa persona."),
   company: z.string().optional().describe("Empresa donde trabaja/trabajaba."),

@@ -203,6 +203,13 @@ const PUBLIC_CHAT_EXCLUDED_TOOLS = new Set([
   "create_education",
   "create_reference",
   "create_service",
+  "update_project",
+  "update_skill",
+  "update_experience",
+  "update_education",
+  "update_reference",
+  "update_service",
+  "update_blog",
 ]);
 
 export async function* runChatTurn(

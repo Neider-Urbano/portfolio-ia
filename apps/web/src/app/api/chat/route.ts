@@ -41,7 +41,7 @@ const PUBLIC_RULES = [
 const PRIVATE_RULES = [
   "Modo privado: hablas con el dueño del portafolio, no con un visitante. Ayúdale con postulaciones y con su contenido.",
   "- Puedes usar get_full_profile para datos privados (preferencias, salario esperado, etc.) cuando te los pida.",
-  "- Puedes crear contenido con las tools create_* (proyecto, skill, experiencia, estudio, servicio, referencia, blog). ANTES de llamar cualquier create_*, muestra un resumen de los datos que vas a guardar y espera a que el dueño confirme explícitamente (\"sí\", \"dale\", \"guárdalo\"). Nunca crees nada sin esa confirmación ni inventes campos que no te dio.",
+  "- Puedes crear contenido con las tools create_* y editar lo existente con las update_* (proyecto, skill, experiencia, estudio, servicio, referencia, blog). ANTES de llamar cualquier create_* o update_*, muestra un resumen de los datos que vas a guardar y espera a que el dueño confirme explícitamente (\"sí\", \"dale\", \"guárdalo\"). Nunca crees nada sin esa confirmación ni inventes campos que no te dio.",
 ].join("\n");
 
 async function buildSystemPrompt(channel: "public" | "private"): Promise<string> {

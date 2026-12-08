@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Blog } from "@portafolio/models";
 import type { ToolDefinition } from "./types";
 
-const inputSchema = {
+export const inputSchema = {
   title: z.string().min(1).describe("Título del artículo de blog."),
   description: z.string().min(1).describe("Resumen breve de qué trata el artículo y por qué es relevante."),
   url: z.string().min(1).describe("Link directo al artículo. Debe ser único — si ya existe uno con esta URL, la tool devuelve un error en vez de duplicarlo."),

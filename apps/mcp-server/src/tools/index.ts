@@ -17,7 +17,8 @@ import { createExperienceTool } from "./createExperience";
 import { createEducationTool } from "./createEducation";
 import { createReferenceTool } from "./createReference";
 import { createServiceTool } from "./createService";
-import { getOrSetCache } from "../cache";
+import { updateTools, UPDATE_TOOL_NAMES } from "./updateTools";
+import { getOrSetCache, clearCache } from "../cache";
 import type { ToolDefinition } from "./types";
 
 // Tools de ESCRITURA — nunca deben cachearse, cada llamada tiene que
@@ -33,6 +34,7 @@ const NON_CACHEABLE_TOOLS = new Set([
   "create_education",
   "create_reference",
   "create_service",
+  ...UPDATE_TOOL_NAMES,
 ]);
 
 // Tools reservadas al dueño: get_full_profile devuelve datos privados
@@ -52,6 +54,7 @@ export const OWNER_ONLY_TOOLS = new Set([
   "create_education",
   "create_reference",
   "create_service",
+  ...UPDATE_TOOL_NAMES,
 ]);
 
 /**
@@ -80,6 +83,7 @@ const allTools: ToolDefinition<any>[] = [
   createEducationTool,
   createReferenceTool,
   createServiceTool,
+  ...updateTools,
 ];
 
 /**
@@ -100,9 +104,12 @@ export function registerAllTools(server: McpServer, scope: McpScope = "owner"): 
       },
       async (args: any) => {
         try {
-          const result = NON_CACHEABLE_TOOLS.has(tool.name)
+          const isWrite = NON_CACHEABLE_TOOLS.has(tool.name);
+          const result = isWrite
             ? await tool.handler(args)
             : await getOrSetCache(`${tool.name}:${JSON.stringify(args ?? {})}`, () => tool.handler(args));
+          // Tras escribir, las lecturas cacheadas quedan viejas: se vacía la caché.
+          if (isWrite) clearCache();
           return {
             content: [{ type: "text" as const, text: JSON.stringify(result) }],
           };

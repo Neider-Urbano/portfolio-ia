@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Experience } from "@portafolio/models";
 import type { ToolDefinition } from "./types";
 
-const inputSchema = {
+export const inputSchema = {
   company: z.string().min(1).describe("Nombre de la empresa."),
   role: z.string().min(1).describe("Cargo/puesto."),
   startDate: z.string().describe("Fecha de inicio, formato ISO (ej. '2024-01-15')."),

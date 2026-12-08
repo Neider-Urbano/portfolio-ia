@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Skill } from "@portafolio/models";
 import type { ToolDefinition } from "./types";
 
-const inputSchema = {
+export const inputSchema = {
   name: z.string().min(1).describe("Nombre de la habilidad (ej. 'TypeScript')."),
   category: z
     .enum(["language", "framework", "tool", "database", "soft-skill", "other"])

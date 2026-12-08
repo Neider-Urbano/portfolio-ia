@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Service } from "@portafolio/models";
 import type { ToolDefinition } from "./types";
 
-const inputSchema = {
+export const inputSchema = {
   title: z.string().min(1).describe("Título del servicio (ej. 'Desarrollo Web')."),
   description: z.string().min(1).describe("Descripción del servicio."),
   order: z.number().optional().describe("Orden de aparición (menor = primero). Por defecto 0."),

@@ -30,3 +30,8 @@ export async function getOrSetCache<T>(key: string, compute: () => Promise<T>): 
   store.set(key, { value, expiresAt: now + TTL_MS });
   return value;
 }
+
+/** Vacía todo: lo llaman las tools de escritura para que la próxima lectura vea el cambio. */
+export function clearCache(): void {
+  store.clear();
+}
