@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 const particleColors = ["#8052ff", "#ffb829", "#36c6a0", "#c7b6ff", "#ffffff"];
 
-export function KnowledgeSphere() {
+export function KnowledgeSphere({ children }: { children?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,8 +45,8 @@ export function KnowledgeSphere() {
       <i
         key={index}
         style={{
-          "--particle-left": `${50 + x * 48}%`,
-          "--particle-top": `${50 + y * 48}%`,
+          "--particle-left": `${(50 + x * 48).toFixed(3)}%`,
+          "--particle-top": `${(50 + y * 48).toFixed(3)}%`,
           "--particle-size": `${size}px`,
           "--particle-depth": `${Math.round(z * 22)}px`,
           "--particle-color": particleColors[index % particleColors.length],
@@ -61,7 +61,7 @@ export function KnowledgeSphere() {
       <div className="knowledge-sphere-glow" />
       <div className="knowledge-sphere-cloud">{particles}</div>
       <div className="knowledge-sphere-highlight" />
-      <div className="knowledge-sphere-label"><span>N·U</span><small>knowledge / in motion</small></div>
+      {children}
     </div>
   );
 }

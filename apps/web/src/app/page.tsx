@@ -20,25 +20,13 @@ import { ContactActions } from "@/components/home/ContactActions";
 import { Reveal } from "@/components/home/Reveal";
 import { CountUp } from "@/components/home/CountUp";
 import { SpeakIntro } from "@/components/home/SpeakIntro";
-import { WelcomeModal } from "@/components/home/WelcomeModal";
+import { SiteHeader } from "@/components/SiteHeader";
+import { AvatarGallery } from "@/components/home/AvatarGallery";
+import { DEFAULT_AVATAR } from "@/lib/profile-photos";
 import { CommentForm } from "@/components/home/CommentForm";
 import { ResumeLink } from "@/components/home/ResumeLink";
-import { Orb } from "@/components/voice/Orb";
-import { Waveform } from "@/components/voice/Waveform";
 import { KnowledgeSphere } from "@/components/home/KnowledgeSphere";
-import {
-  IconProject,
-  IconBriefcase,
-  IconGraduation,
-  IconService,
-  IconSparkle,
-  IconHobby,
-  IconLanguage,
-  IconImage,
-  IconComment,
-  IconLocation,
-  IconExternal,
-} from "@/components/voice/icons";
+import { IconLocation, IconExternal, IconLanguage, IconHobby, IconGraduation } from "@/components/voice/icons";
 
 // Los datos vienen de MongoDB y cambian cada vez que el admin edita algo en
 // el dashboard: no se puede dejar que Next la sirva como HTML estático
@@ -79,140 +67,215 @@ export default async function HomePage() {
   const age = profile?.birthDate ? calculateAge(profile.birthDate) : null;
 
   return (
-    <main className="portfolio-home studio-home mx-auto max-w-4xl px-6 py-16">
-      <WelcomeModal fullName={profile?.fullName} headline={profile?.headline} />
+    <main id="top" className="portfolio-home studio-home mx-auto max-w-4xl px-6 py-16">
 
-      <nav className="portfolio-nav studio-nav" aria-label="Navegación principal"><Link href="/" className="portfolio-logo">N<span>·</span>U</Link><div className="portfolio-nav-links"><a href="#proyectos">Trabajo</a><a href="#sobre-mi">Sobre mí</a><a href="#trayectoria">Trayectoria</a><Link href="/chat">Chat</Link></div><span className="portfolio-availability"><i /> disponible para colaborar</span></nav>
+      <SiteHeader page="home" />
 
-      <section className="portfolio-hero studio-hero power-on">
-        <div className="hero-copy"><p className="studio-overline">Portfolio / 2026 · Sistemas, IA & producto digital</p><h1>{profile?.fullName ?? "Tu Nombre"}</h1><p className="hero-role">{profile?.headline}</p><p className="hero-bio">{profile?.bio}</p><div className="hero-actions">
-          <Link
-            href="/chat"
-            className="hero-primary"
-          >
-            <IconSparkle className="h-4 w-4" />
-            Hablar con mi IA
-          </Link>
-          <a
-            href="#proyectos"
-            className="hero-secondary"
-          >
-            Explorar el trabajo ↓
-          </a>
-          {resumeDocs.map((doc) => (
-            <ResumeLink
-              key={String(doc._id)}
-              href={doc.url}
-              label={
-                doc.isPrimary || resumeDocs.length === 1
-                  ? "Ver CV"
-                  : `Ver CV${doc.language ? ` (${doc.language.toUpperCase()})` : ""}`
-              }
+      <section className="nx-hero">
+        <div className="nx-hero-copy">
+          <h1>{profile?.fullName ?? "Tu Nombre"}</h1>
+          {profile?.headline && <p className="nx-hero-role">{profile.headline}</p>}
+          {profile?.bio && <p className="nx-hero-bio">{profile.bio}</p>}
+          <div className="nx-hero-actions">
+            <Link href="/chat" className="nx-btn nx-btn-primary">
+              <span className="nx-orb-dot" aria-hidden />
+              Pregúntale a Neidev
+            </Link>
+            <a href="#proyectos" className="nx-btn nx-btn-ghost">
+              Ver proyectos
+            </a>
+            {resumeDocs.map((doc) => (
+              <ResumeLink
+                key={String(doc._id)}
+                href={doc.url}
+                label={
+                  doc.isPrimary || resumeDocs.length === 1
+                    ? "Ver CV"
+                    : `Ver CV${doc.language ? ` (${doc.language.toUpperCase()})` : ""}`
+                }
+              />
+            ))}
+            <SpeakIntro name={profile?.fullName} headline={profile?.headline} bio={profile?.bio} />
+          </div>
+          <dl className="nx-hero-stats">
+            <div>
+              <dt>años de experiencia</dt>
+              <dd><CountUp value={stats.yearsOfExperience} /></dd>
+            </div>
+            {age != null && (
+              <div>
+                <dt>años</dt>
+                <dd><CountUp value={age} /></dd>
+              </div>
+            )}
+            <div>
+              <dt>{stats.totalProjects === 1 ? "proyecto" : "proyectos"}</dt>
+              <dd><CountUp value={stats.totalProjects} /></dd>
+            </div>
+            <div>
+              <dt>tecnologías</dt>
+              <dd><CountUp value={stats.totalTechnologies} /></dd>
+            </div>
+          </dl>
+          {profile?.socialLinks && profile.socialLinks.length > 0 && <SocialLinks links={profile.socialLinks} />}
+        </div>
+        <div className="nx-hero-visual">
+          <KnowledgeSphere />
+            <AvatarGallery
+              name={profile?.fullName ?? "Portafolio"}
+              avatarUrl={profile?.avatarUrl || DEFAULT_AVATAR}
+              photos={gallery
+                .filter((g) => g.imageUrl)
+                .map((g) => ({ url: g.imageUrl, caption: g.title ?? g.caption ?? undefined }))}
             />
-          ))}
-          <SpeakIntro name={profile?.fullName} headline={profile?.headline} bio={profile?.bio} /></div><div className="hero-stats"><StatPill label="años exp." value={stats.yearsOfExperience} />{age != null && <StatPill label="edad" value={age} />}<StatPill label="proyectos" value={stats.totalProjects} /><StatPill label="tecnologías" value={stats.totalTechnologies} /></div>{profile?.socialLinks && profile.socialLinks.length > 0 && <SocialLinks links={profile.socialLinks} />}</div>
-        <div className="hero-scene studio-hero-scene"><KnowledgeSphere /><Waveform className="hero-waveform" /><span className="hero-scroll">desplaza <i /></span></div>
+        </div>
       </section>
 
-      <section id="sobre-mi" className="studio-intro"><p className="studio-label">El punto de partida</p><div><h2>Construyo productos digitales que convierten ideas complejas en experiencias <em>claras y útiles.</em></h2><p>{profile?.bio}</p></div></section>
+      <Section id="sobre-mi" title="Sobre mí">
+        <div className="ab-bento">
+          <div className="ab-card ab-statement-card">
+            <p className="ab-statement">
+              Construyo productos digitales que convierten ideas complejas en experiencias <em>claras y útiles.</em>
+            </p>
+          </div>
+          {profile?.location && (
+            <div className="ab-card">
+              <span className="ab-icon"><IconLocation className="h-5 w-5" /></span>
+              <p className="ab-label">Desde</p>
+              <p className="ab-value">{profile.location}</p>
+            </div>
+          )}
+          {profile?.languages && profile.languages.length > 0 && (
+            <div className="ab-card">
+              <span className="ab-icon"><IconLanguage className="h-5 w-5" /></span>
+              <p className="ab-label">Idiomas</p>
+              <p className="ab-value">{profile.languages.join(" · ")}</p>
+            </div>
+          )}
+          {profile?.hobbies && profile.hobbies.length > 0 && (
+            <div className="ab-card ab-wide">
+              <span className="ab-icon"><IconHobby className="h-5 w-5" /></span>
+              <p className="ab-label">Fuera del código</p>
+              <ul className="chip-row">
+                {profile.hobbies.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </Section>
 
-      <Section id="proyectos" icon={<IconProject className="h-5 w-5" />} title="Proyectos">
+      <Section id="proyectos" title="Proyectos" count={projects.length}>
         {projects.length === 0 && <EmptyCard />}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="pj-grid">
           {projects.map((p) => {
-            const visitUrl = p.liveUrl || p.repoUrl;
+            const extUrl = p.liveUrl || p.repoUrl;
+            const extra = p.technologies.length - 4;
             return (
-              <div key={p.slug} className="lift-hover group rounded-sm border border-line bg-panel p-4">
-                {p.images?.[0] && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.images[0]} alt="" className="studio-project-image" />
-                )}
-                <div className="flex items-start justify-between gap-2">
-                  <IconTile>
-                    <IconProject className="h-5 w-5" />
-                  </IconTile>
-                  {visitUrl && (
-                    <a
-                      href={visitUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      title={p.liveUrl ? "Ver en vivo" : "Ver repositorio"}
-                      className="text-ink-faint transition-colors hover:text-signal"
-                    >
-                      <IconExternal className="h-4 w-4" />
-                    </a>
+              <article key={p.slug} className="pj-card">
+                <div className="pj-cover" aria-hidden>
+                  {p.images?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.images[0]} alt="" loading="lazy" />
+                  ) : (
+                    <span className="pj-frame">
+                      <span className="pj-frame-bar">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      <span className="pj-frame-title">{p.title}</span>
+                      <span className="pj-frame-lines">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    </span>
                   )}
                 </div>
-                <Link href={`/proyectos/${p.slug}`} className="mt-3 block">
-                  <h3 className="font-mono text-base font-bold text-ink transition-colors group-hover:text-signal">
-                    {p.title}
+                <div className="pj-body">
+                  {p.featured && <span className="pj-badge">Destacado</span>}
+                  <h3>
+                    <Link href={`/proyectos/${p.slug}`} className="pj-link">
+                      {p.title}
+                    </Link>
                   </h3>
-                  <p className="mt-1 text-sm text-ink-muted">{p.summary}</p>
-                </Link>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {p.technologies.map((t: string) => (
-                    <span key={t} className="rounded-sm bg-console px-2 py-0.5 text-xs text-ink-muted">
-                      {t}
+                  {p.summary && <p className="pj-summary">{p.summary}</p>}
+                  {p.technologies.length > 0 && (
+                    <ul className="chip-row is-small">
+                      {p.technologies.slice(0, 4).map((t: string) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                      {extra > 0 && <li>+{extra}</li>}
+                    </ul>
+                  )}
+                  <div className="pj-foot">
+                    <span className="pj-more">
+                      Ver proyecto <IconArrow />
                     </span>
-                  ))}
+                    {extUrl && (
+                      <a href={extUrl} target="_blank" rel="noreferrer" className="pj-ext">
+                        {p.liveUrl ? "En vivo" : "Código"}
+                        <IconExternal className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
                 </div>
-                {p.featured && (
-                  <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-signal">
-                    <span className="led-dot h-1.5 w-1.5 rounded-full bg-signal" />
-                    Destacado
-                  </span>
-                )}
-              </div>
+              </article>
             );
           })}
         </div>
       </Section>
 
-      <Section id="trayectoria" icon={<IconBriefcase className="h-5 w-5" />} title="Experiencia">
+      <Section id="trayectoria" title="Experiencia" count={experiences.length}>
         {experiences.length === 0 && <EmptyCard />}
-        <div className="rounded-sm border border-line bg-panel px-5">
+        <ol className="tl">
           {experiences.map((e) => (
-            <div key={String(e._id)} className="flex gap-4 border-b border-line py-4 last:border-b-0">
-              <div className="flex w-6 shrink-0 justify-center pt-1.5">
-                <span className={`h-2 w-2 rounded-full ${e.isCurrent ? "led-dot bg-signal" : "border border-ink-faint"}`} />
+            <li key={String(e._id)} className={`tl-item${e.isCurrent ? " is-current" : ""}`}>
+              <div className="tl-when">
+                <span>
+                  {formatDate(e.startDate)} — {e.isCurrent ? "hoy" : formatDate(e.endDate)}
+                </span>
+                <small>{duration(e.startDate, e.isCurrent ? null : e.endDate)}</small>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-mono font-bold text-ink">
-                  {e.role} <span className="font-sans font-normal text-ink-muted">· {e.company}</span>
+              <div className="tl-what">
+                <h3>{e.role}</h3>
+                <p className="tl-org">
+                  {e.company}
+                  {e.isCurrent && <span className="tl-now">Actual</span>}
                 </p>
-                <p className="mt-0.5 text-xs uppercase tracking-wide text-ink-faint">
-                  {formatDate(e.startDate)} → {e.isCurrent ? "actualidad" : formatDate(e.endDate)}
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-ink-muted">{e.description}</p>
+                {e.description && <p className="tl-desc">{e.description}</p>}
                 {e.location && (
                   <a
                     href={`https://www.google.com/maps?q=${encodeURIComponent(e.location)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-ink-faint transition-colors hover:text-signal"
+                    className="tl-loc"
                   >
                     <IconLocation className="h-3.5 w-3.5" />
                     {e.location}
                   </a>
                 )}
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </Section>
 
-      <Section id="estudios" icon={<IconGraduation className="h-5 w-5" />} title="Estudios">
+      <Section id="estudios" title="Estudios" count={education.length}>
         {education.length === 0 && <EmptyCard />}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="ed-grid">
           {education.map((ed) => (
-            <div key={String(ed._id)} className="lift-hover flex items-center gap-3 rounded-sm border border-line bg-panel p-4">
-              <IconTile>
-                <IconGraduation className="h-5 w-5" />
-              </IconTile>
-              <div className="min-w-0">
-                <p className="truncate font-mono font-bold text-ink">{ed.degree}</p>
-                <p className="truncate text-sm text-ink-muted">{ed.institution}</p>
-                <p className="mt-0.5 text-xs uppercase tracking-wide text-ink-faint">{formatDate(ed.startDate)}</p>
+            <div key={String(ed._id)} className="ed-card">
+              <span className="ab-icon"><IconGraduation className="h-5 w-5" /></span>
+              <div>
+                <h3>{ed.degree}</h3>
+                <p className="tl-org">{ed.institution}</p>
+                <p className="ed-year">
+                  {year(ed.startDate)}
+                  {ed.endDate && year(ed.endDate) !== year(ed.startDate) ? ` — ${year(ed.endDate)}` : ""}
+                </p>
               </div>
             </div>
           ))}
@@ -220,140 +283,114 @@ export default async function HomePage() {
       </Section>
 
       {services.length > 0 && (
-        <Section id="servicios" icon={<IconService className="h-5 w-5" />} title="Servicios">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {services.map((s) => (
-              <div key={String(s._id)} className="lift-hover rounded-sm border border-line bg-panel p-4">
-                <IconTile tone="coral">
-                  <IconService className="h-5 w-5" />
-                </IconTile>
-                <p className="mt-3 font-mono font-bold text-ink">{s.title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-ink-muted">{s.description}</p>
-              </div>
+        <Section id="servicios" title="Servicios" count={services.length}>
+          <ol className="sv-list">
+            {services.map((s, i) => (
+              <li key={String(s._id)}>
+                <span className="sv-num">{String(i + 1).padStart(2, "0")}</span>
+                <h3>{s.title}</h3>
+                <p>{s.description}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </Section>
       )}
 
-      <Section id="skills" icon={<IconSparkle className="h-5 w-5" />} title="Skills">
+      <Section id="skills" title="Skills" count={skills.length}>
         {skills.length === 0 && <EmptyCard />}
-        <div className="rounded-sm border border-line bg-panel p-5">
-          <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-            {skills.map((s) => (
-              <div key={s.name} className="flex items-center gap-3">
-                <SkillIcon name={s.name} iconUrl={s.iconUrl} />
-                <span className="w-24 shrink-0 truncate text-sm text-ink">{s.name}</span>
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-console">
-                  <span
-                    className="block h-full rounded-full bg-signal transition-[width] duration-700 ease-out"
-                    style={{ width: `${Math.max(4, Math.min(100, s.proficiency))}%` }}
-                  />
-                </span>
-                <span className="w-9 shrink-0 text-right text-xs text-ink-faint">{s.proficiency}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <SkillGroups skills={skills} />
       </Section>
 
-      {profile?.hobbies && profile.hobbies.length > 0 && (
-        <Section id="hobbies" icon={<IconHobby className="h-5 w-5" />} title="Hobbies">
-          <div className="flex flex-wrap gap-2">
-            {profile.hobbies.map((h) => (
-              <span
-                key={h}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-3.5 py-1.5 text-sm text-ink"
-              >
-                <IconHobby className="h-3.5 w-3.5 text-signal" />
-                {h}
-              </span>
-            ))}
-          </div>
-        </Section>
-      )}
-
-      {profile?.languages && profile.languages.length > 0 && (
-        <Section id="idiomas" icon={<IconLanguage className="h-5 w-5" />} title="Idiomas">
-          <div className="flex flex-wrap gap-2">
-            {profile.languages.map((l) => (
-              <span
-                key={l}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-3.5 py-1.5 text-sm text-ink"
-              >
-                <IconLanguage className="h-3.5 w-3.5 text-signal" />
-                {l}
-              </span>
-            ))}
-          </div>
-        </Section>
-      )}
-
       {gallery.length > 0 && (
-        <Section id="galeria" icon={<IconImage className="h-5 w-5" />} title="Galería">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Section id="galeria" title="Galería" count={gallery.length}>
+          <div className="gl-grid">
             {gallery.map((g) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={String(g._id)}
-                src={g.imageUrl}
-                alt={g.title ?? g.caption ?? "Foto de la galería"}
-                className="lift-hover aspect-square w-full rounded-sm border border-line object-cover"
-              />
+              <figure key={String(g._id)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={g.imageUrl} alt={g.title ?? g.caption ?? "Foto de la galería"} loading="lazy" />
+                {(g.title || g.caption) && <figcaption>{g.title ?? g.caption}</figcaption>}
+              </figure>
             ))}
           </div>
         </Section>
       )}
 
       {references.length > 0 && (
-        <Section id="referencias" icon={<IconComment className="h-5 w-5" />} title="Referencias">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Section id="referencias" title="Referencias" count={references.length}>
+          <div className="rf-grid">
             {references.map((r) => (
-              <div key={String(r._id)} className="rounded-sm border border-line bg-panel p-4">
-                <p className="text-sm leading-relaxed text-ink-muted">&ldquo;{r.testimonial}&rdquo;</p>
-                <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-faint">
-                  {r.name} — {r.role} {r.company ? `@ ${r.company}` : ""}
-                </p>
-              </div>
+              <figure key={String(r._id)} className="rf-card">
+                <blockquote>{r.testimonial}</blockquote>
+                <figcaption>
+                  <span className="rf-avatar" aria-hidden>
+                    {r.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.avatarUrl} alt="" />
+                    ) : (
+                      initialsOf(r.name)
+                    )}
+                  </span>
+                  <span>
+                    <strong>{r.name}</strong>
+                    <small>
+                      {r.role}
+                      {r.company ? ` · ${r.company}` : ""}
+                    </small>
+                  </span>
+                </figcaption>
+              </figure>
             ))}
           </div>
         </Section>
       )}
 
-      <Section id="comentarios" icon={<IconComment className="h-5 w-5" />} title="Comentarios">
-        <div className="space-y-4">
+      <Section id="comentarios" title="Comentarios" count={comments.length}>
+        <div className="cm-layout">
           {comments.length === 0 ? (
-            <EmptyCard />
+            <p className="cm-empty">Aún no hay comentarios. Sé la primera persona en dejar uno.</p>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ul className="cm-list">
               {comments.map((c) => (
-                <div key={String(c._id)} className="flex gap-3 rounded-sm border border-line bg-panel p-4">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-signal-soft text-xs font-bold text-signal">
+                <li key={String(c._id)}>
+                  <span className="rf-avatar" aria-hidden>
                     {c.name.charAt(0).toUpperCase()}
                   </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink">{c.name}</p>
-                    <p className="mt-0.5 text-sm leading-relaxed text-ink-muted">{c.message}</p>
+                  <div>
+                    <p className="cm-head">
+                      <strong>{c.name}</strong>
+                      {c.createdAt && <small>{formatDate(c.createdAt)}</small>}
+                    </p>
+                    <p className="cm-msg">{c.message}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
           <CommentForm />
         </div>
       </Section>
 
       {(profile?.email || profile?.phone || profile?.location) && (
-        <Section id="contacto" icon={<IconLocation className="h-5 w-5" />} title="Contacto">
-          <div className="space-y-4">
-            <ContactActions email={profile?.email} phone={profile?.phone} />
+        <Section id="contacto" title="Contacto">
+          <div className="ct-layout ct-panel">
+            <div className="ct-main">
+              <p className="ct-lead">¿Tienes un proyecto o una vacante en mente? Escríbeme directo o pregúntale primero a Neidev.</p>
+              <ContactActions email={profile?.email} phone={profile?.phone} />
+              <Link href="/chat" className="nx-btn nx-btn-ghost ct-chat">
+                <span className="nx-orb-dot" aria-hidden />
+                Pregúntale a Neidev
+              </Link>
+            </div>
             {profile?.location && <LocationMap location={profile.location} />}
           </div>
         </Section>
       )}
 
-      <footer className="mt-16 flex items-center gap-2 border-t border-line pt-5 text-xs text-ink-faint">
-        <span className="led-dot h-1.5 w-1.5 rounded-full bg-signal" aria-hidden />
-        {profile?.location ?? "Portafolio"} — conectado en vivo
+      <footer className="sx-footer">
+        <span>
+          © {new Date().getFullYear()} {profile?.fullName ?? "Portafolio"}
+        </span>
+        <a href="#top">Volver arriba ↑</a>
       </footer>
     </main>
   );
@@ -361,76 +398,108 @@ export default async function HomePage() {
 
 function Section({
   id,
-  icon,
   title,
+  count,
   children,
 }: {
   id: string;
-  icon: React.ReactNode;
   title: string;
+  count?: number;
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="studio-section mb-16 scroll-mt-20">
+    <section id={id} className="studio-section sx">
       <Reveal>
-        <div className="studio-section-head mb-5 flex items-center gap-2.5">
-          <span className="studio-section-mark">{icon}</span>
-          <h2 className="font-mono text-lg font-bold text-ink">{title}</h2>
-        </div>
-        {children}
+        <header className="sx-head">
+          <h2>{title}</h2>
+          {count != null && count > 0 && <span className="sx-count">{count}</span>}
+        </header>
+        <div className="sx-body">{children}</div>
       </Reveal>
     </section>
   );
 }
 
-function IconTile({ children, tone = "signal" }: { children: React.ReactNode; tone?: "signal" | "coral" }) {
-  return (
-    <span
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-sm ${
-        tone === "coral" ? "bg-copper-soft text-copper" : "bg-signal-soft text-signal"
-      }`}
-    >
-      {children}
-    </span>
-  );
-}
-
 function EmptyCard() {
+  return <p className="cm-empty">Sin registros aún — esta sección está esperando datos.</p>;
+}
+
+type SkillLite = { name: string; proficiency: number; iconUrl?: string };
+
+/** Agrupa por nivel real (proficiency) en vez de barras: más fácil de leer. */
+function SkillGroups({ skills }: { skills: SkillLite[] }) {
+  const strong = skills.filter((s) => s.proficiency >= 75);
+  const rest = skills.filter((s) => s.proficiency < 75);
+  const groups = [
+    { label: "Dominio alto", items: strong },
+    { label: "También trabajo con", items: rest },
+  ].filter((g) => g.items.length > 0);
   return (
-    <p className="rounded-sm border border-dashed border-line-strong px-4 py-4 text-sm text-ink-faint">
-      Sin registros aún — esta sección está esperando datos.
-    </p>
+    <div className="sk-groups">
+      {groups.map((g) => (
+        <div key={g.label}>
+          {groups.length > 1 && <h3 className="sk-label">{g.label}</h3>}
+          <ul className="sk-list">
+            {g.items.map((s) => (
+              <li key={s.name} className={s.proficiency >= 75 ? "is-strong" : ""} >
+                {s.iconUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.iconUrl} alt="" />
+                ) : (
+                  <span className="sk-mono" aria-hidden>
+                    {s.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span className="sk-name">{s.name}</span>
+                <span className="sk-meter" aria-label={`Nivel ${s.proficiency} de 100`}>
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <i key={i} className={i < Math.round(s.proficiency / 20) ? "on" : ""} />
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
-/**
- * Ícono por skill: usa la imagen cargada por el dueño (iconUrl) si existe;
- * si no, un monograma geométrico con la inicial del nombre.
- */
-function SkillIcon({ name, iconUrl }: { name: string; iconUrl?: string }) {
-  if (iconUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={iconUrl} alt="" className="h-5 w-5 shrink-0 rounded-sm object-contain" />;
-  }
+function IconArrow() {
   return (
-    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-signal-soft text-[11px] font-bold text-signal">
-      {name.charAt(0).toUpperCase()}
-    </span>
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
   );
 }
 
-function StatPill({ label, value }: { label: string; value: number }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-3.5 py-1.5 text-xs text-ink-muted">
-      <span className="font-mono text-sm font-bold text-ink">
-        <CountUp value={value} />
-      </span>
-      {label}
-    </span>
-  );
+function initialsOf(text: string) {
+  return text
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
 }
 
 function formatDate(date: unknown): string {
   if (!date) return "";
   return new Date(date as string).toLocaleDateString("es", { year: "numeric", month: "short" });
+}
+
+function year(date: unknown): string {
+  return date ? String(new Date(date as string).getFullYear()) : "";
+}
+
+/** "1 año 4 meses" entre dos fechas (end null = hoy). */
+function duration(start: unknown, end: unknown): string {
+  if (!start) return "";
+  const a = new Date(start as string);
+  const b = end ? new Date(end as string) : new Date();
+  const months = Math.max(1, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() + 1);
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  const parts = [y && `${y} ${y === 1 ? "año" : "años"}`, m && `${m} ${m === 1 ? "mes" : "meses"}`].filter(Boolean);
+  return parts.join(" ");
 }

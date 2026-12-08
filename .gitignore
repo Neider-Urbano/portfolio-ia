@@ -7,3 +7,6 @@ dist/
 .DS_Store
 .freebuff
 graphify-out
+
+# Credenciales de admin de prueba (solo local)
+.env.admin-test.local

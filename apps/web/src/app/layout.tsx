@@ -4,7 +4,6 @@ import "./globals.css";
 import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
 import { PostHogPageView } from "@/components/analytics/PostHogPageView";
 import { ThemeInitScript } from "@/components/theme/ThemeInitScript";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { DirectionContract } from "@/components/DirectionContract";
 import { Toaster } from "react-hot-toast";
 
@@ -56,12 +55,9 @@ export default function RootLayout({
         <DirectionContract />
         <AnalyticsTracker />
         <PostHogPageView />
-        <div className="fixed right-4 top-4 z-50">
-          <ThemeToggle />
-        </div>
         {children}
         <Toaster
-          position="bottom-right"
+          position="top-center"
           toastOptions={{
             className: "font-sans",
             style: {

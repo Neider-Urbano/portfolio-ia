@@ -3,8 +3,11 @@
 import { useChat } from "./useChat";
 import { Markdown } from "./Markdown";
 import { Orb } from "@/components/voice/Orb";
+import { IconMic, IconStop } from "@/components/voice/icons";
 import { CHAT_COMMANDS } from "@/lib/chat-commands";
 import { useVoiceRecorder } from "./useVoiceRecorder";
+import { VoicePanel } from "./VoicePanel";
+import { ConversationMenu } from "./ConversationMenu";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const prompts = [
@@ -17,7 +20,17 @@ const commandPrompts = CHAT_COMMANDS.filter((command) =>
 );
 
 export function PublicChatWindow() {
-  const { messages, status, isLoading, sendMessage } = useChat();
+  const {
+    messages,
+    status,
+    isLoading,
+    sendMessage,
+    conversations,
+    activeId,
+    newConversation,
+    selectConversation,
+    deleteConversation,
+  } = useChat();
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -27,6 +40,18 @@ export function PublicChatWindow() {
       behavior: "smooth",
     });
   }, [messages, status]);
+  // /chat?q=… (sugerencias del saludo de la home): se envía una sola vez y se
+  // limpia la URL para que recargar no la repita.
+  const sentQueryRef = useRef(false);
+  useEffect(() => {
+    if (sentQueryRef.current) return;
+    sentQueryRef.current = true;
+    const q = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (!q) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    newConversation();
+    sendMessage(q.slice(0, 2000));
+  }, [sendMessage, newConversation]);
   const transcript = useCallback((text: string) => {
     setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
     requestAnimationFrame(() => textareaRef.current?.focus());
@@ -54,13 +79,18 @@ export function PublicChatWindow() {
         <div className="public-chat-title">
           <Orb size={34} />
           <div>
-            <span>Asistente del portafolio</span>
-            <h1>Conoce mi trabajo</h1>
+            <span>Asistente de IA del portafolio</span>
+            <h1>Neidev</h1>
           </div>
         </div>
-        <span className="public-chat-status">
-          <i /> disponible
-        </span>
+        <ConversationMenu
+            conversations={conversations}
+            activeId={activeId}
+            disabled={isLoading}
+            onNew={newConversation}
+            onSelect={selectConversation}
+            onDelete={deleteConversation}
+          />
       </header>
       <div ref={scrollRef} className="public-chat-scroll">
         {messages.length === 0 && (
@@ -130,40 +160,7 @@ export function PublicChatWindow() {
       </div>
       {error && <p className="public-chat-error">{error}</p>}
       <form className="public-chat-composer" onSubmit={submit}>
-        {(starting || recording || transcribing) && (
-          <p
-            className="voice-status"
-            role="status"
-            data-state={
-              starting ? "starting" : recording ? "recording" : "transcribing"
-            }
-          >
-            {recording ? (
-              <>
-                <span className="voice-status-dot" />
-                <span className="voice-status-label">Grabando…</span>
-                <span className="voice-status-meter">
-                  {levels.map((l, i) => (
-                    <i
-                      key={i}
-                      style={{ height: `${Math.max(18, l * 100)}%` }}
-                    />
-                  ))}
-                </span>
-                <span className="voice-status-hint">
-                  Toca el micrófono para detener
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="voice-status-spinner" />
-                <span className="voice-status-label">
-                  {starting ? "Solicitando micrófono…" : "Transcribiendo…"}
-                </span>
-              </>
-            )}
-          </p>
-        )}
+        <VoicePanel recording={recording} starting={starting} transcribing={transcribing} levels={levels} />
         <textarea
           ref={textareaRef}
           value={input}
@@ -174,15 +171,8 @@ export function PublicChatWindow() {
               submit(e);
             }
           }}
-          placeholder={
-            starting
-              ? "Solicitando micrófono…"
-              : recording
-                ? "Escuchando…"
-                : transcribing
-                  ? "Transcribiendo…"
-                  : "Pregunta o escribe /help /skills..."
-          }
+          placeholder="Pregunta o escribe /help /skills..."
+          hidden={recording || starting || transcribing}
           disabled={isLoading || transcribing || starting}
           rows={1}
         />{" "}
@@ -200,14 +190,7 @@ export function PublicChatWindow() {
                 recording ? "Detener y transcribir" : "Grabar pregunta por voz"
               }
             >
-              {recording
-                ? levels.map((l, i) => (
-                    <i
-                      key={i}
-                      style={{ height: `${Math.max(18, l * 100)}%` }}
-                    />
-                  ))
-                : "◉"}
+              {recording ? <IconStop className="h-3.5 w-3.5" /> : <IconMic className="h-4 w-4" />}
             </button>
           )}
           <button

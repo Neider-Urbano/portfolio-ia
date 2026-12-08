@@ -3,19 +3,34 @@
 import { useChat } from "./useChat";
 import { Markdown } from "./Markdown";
 import { Orb } from "@/components/voice/Orb";
+import { IconMic, IconStop } from "@/components/voice/icons";
 import { useVoiceRecorder } from "./useVoiceRecorder";
+import { VoicePanel } from "./VoicePanel";
+import { ConversationMenu } from "./ConversationMenu";
+import { SaveKnowledgeButton } from "./SaveKnowledgeButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const quickPrompts = [
   "¿Cómo responderías: cuéntame sobre ti?",
   "¿Por qué debería contratarte?",
   "Simula una entrevista técnica",
+  "Quiero agregar una skill nueva a mi portafolio",
 ];
 
 export function CareerCopilot() {
   // Canal "private": el servidor exige sesión de admin y reconstruye el
   // historial aparte del chat público (misma sessionId, otro channel).
-  const { messages, status, isLoading, sendMessage } = useChat("private");
+  const {
+    messages,
+    status,
+    isLoading,
+    sendMessage,
+    conversations,
+    activeId,
+    newConversation,
+    selectConversation,
+    deleteConversation,
+  } = useChat("private");
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -53,21 +68,33 @@ export function CareerCopilot() {
         <div className="copilot-heading">
           <Orb size={34} />
           <div>
-            <p className="copilot-eyebrow">Herramienta privada</p>
-            <h1>Copiloto de postulaciones</h1>
-            <p>Preguntas de vacantes, respuestas que suenan a ti.</p>
+            <h1>Neidev</h1>
+            <p>Tu asistente privado: postulaciones y contenido del portafolio.</p>
           </div>
         </div>
-        <span className="copilot-lock">⌑ Solo tú</span>
+        <div className="flex items-center gap-2">
+          {(
+            <ConversationMenu
+            conversations={conversations}
+            activeId={activeId}
+            disabled={isLoading}
+            onNew={newConversation}
+            onSelect={selectConversation}
+            onDelete={deleteConversation}
+          />
+          )}
+          <span className="copilot-lock">Privado</span>
+        </div>
       </header>
       <div ref={scrollRef} className="copilot-scroll">
         {messages.length === 0 && (
           <div className="copilot-welcome">
-            <span className="copilot-spark">✦</span>
-            <h2>¿Qué te preguntaron?</h2>
+            <Orb size={44} />
+            <h2>¿En qué te ayudo hoy?</h2>
             <p>
-              Copia una pregunta de la vacante y te ayudo a construir una
-              respuesta basada en tu perfil, experiencia y proyectos.
+              Pega una pregunta de una vacante y te ayudo a responderla con tu
+              perfil real. También puedo agregar proyectos, skills o estudios a
+              tu portafolio: te muestro los datos y los guardo cuando confirmes.
             </p>
             <div className="copilot-prompts">
               {quickPrompts.map((prompt) => (
@@ -85,12 +112,12 @@ export function CareerCopilot() {
         )}
         {messages.map((m, i) => (
           <div
-            key={i}
+            key={`${activeId}-${i}`}
             className={`copilot-message ${m.role === "user" ? "user" : "assistant"}`}
           >
             {m.role === "assistant" && <Orb size={25} />}
             <div>
-              <small>{m.role === "user" ? "Tú" : "Nexo"}</small>
+              <small>{m.role === "user" ? "Tú" : "Neidev"}</small>
               <div className="copilot-bubble">
                 {m.role === "assistant" ? (
                   <Markdown text={m.content} />
@@ -98,6 +125,9 @@ export function CareerCopilot() {
                   m.content
                 )}
               </div>
+              {m.role === "assistant" && m.content.trim() && messages[i - 1]?.role === "user" && !(isLoading && i === messages.length - 1) && (
+                <SaveKnowledgeButton question={messages[i - 1].content} answer={m.content} />
+              )}
             </div>
           </div>
         ))}
@@ -105,7 +135,7 @@ export function CareerCopilot() {
           <div className="copilot-message assistant">
             <Orb size={25} />
             <div>
-              <small>Nexo</small>
+              <small>Neidev</small>
               <div className="copilot-bubble copilot-typing">
                 <span />
                 <span />
@@ -118,40 +148,7 @@ export function CareerCopilot() {
       </div>
       {error && <p className="copilot-error">{error}</p>}
       <form className="copilot-composer" onSubmit={submit}>
-        {(starting || recording || transcribing) && (
-          <p
-            className="voice-status"
-            role="status"
-            data-state={
-              starting ? "starting" : recording ? "recording" : "transcribing"
-            }
-          >
-            {recording ? (
-              <>
-                <span className="voice-status-dot" />
-                <span className="voice-status-label">Grabando…</span>
-                <span className="voice-status-meter">
-                  {levels.map((l, i) => (
-                    <i
-                      key={i}
-                      style={{ height: `${Math.max(18, l * 100)}%` }}
-                    />
-                  ))}
-                </span>
-                <span className="voice-status-hint">
-                  Toca el micrófono para detener
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="voice-status-spinner" />
-                <span className="voice-status-label">
-                  {starting ? "Solicitando micrófono…" : "Transcribiendo…"}
-                </span>
-              </>
-            )}
-          </p>
-        )}
+        <VoicePanel recording={recording} starting={starting} transcribing={transcribing} levels={levels} />
         <textarea
           ref={textareaRef}
           value={input}
@@ -162,15 +159,8 @@ export function CareerCopilot() {
               submit(e);
             }
           }}
-          placeholder={
-            starting
-              ? "Solicitando micrófono…"
-              : recording
-                ? "Escuchando…"
-                : transcribing
-                  ? "Transcribiendo…"
-                  : "Pega aquí la pregunta de la vacante..."
-          }
+          placeholder="Pega aquí la pregunta de la vacante..."
+          hidden={recording || starting || transcribing}
           disabled={isLoading || transcribing || starting}
           rows={2}
         />
@@ -188,14 +178,7 @@ export function CareerCopilot() {
                 recording ? "Detener y transcribir" : "Grabar pregunta por voz"
               }
             >
-              {recording
-                ? levels.map((l, i) => (
-                    <i
-                      key={i}
-                      style={{ height: `${Math.max(18, l * 100)}%` }}
-                    />
-                  ))
-                : "◉"}
+              {recording ? <IconStop className="h-3.5 w-3.5" /> : <IconMic className="h-4 w-4" />}
             </button>
           )}
           <button

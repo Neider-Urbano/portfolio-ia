@@ -48,3 +48,6 @@ export type { PortfolioStats } from "./stats";
 
 export { getFullProfile } from "./resume";
 export type { FullProfile } from "./resume";
+
+export { default as KnowledgeItem } from "./KnowledgeItem";
+export type { IKnowledgeItem } from "./KnowledgeItem";

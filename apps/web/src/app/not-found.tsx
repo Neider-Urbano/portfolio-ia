@@ -28,7 +28,7 @@ export default function NotFound() {
           className="inline-flex items-center gap-2 rounded-full border border-line-strong px-5 py-2.5 text-sm font-semibold text-ink-muted transition-colors hover:border-signal hover:text-signal"
         >
           <IconSparkle className="h-4 w-4" />
-          Hablar con mi IA
+          Pregúntale a Neidev
         </Link>
       </div>
     </main>

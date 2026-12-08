@@ -1,29 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 
 type Theme = "light" | "dark";
 
 /**
- * Interruptor de tema claro/oscuro. El valor real ya lo aplicó el script
- * inline en <head> (ver ThemeInitScript) antes del primer pintado, así que
- * este componente solo lee ese estado en el cliente y lo persiste.
+ * Interruptor claro/oscuro con ícono (sol/luna). El tema real ya lo aplicó
+ * ThemeInitScript en <head> antes del primer pintado; acá solo se lee y persiste.
  */
-export function ThemeToggle() {
-  const pathname = usePathname();
+export function ThemeToggle({ className = "" }: { className?: string }) {
   const [theme, setTheme] = useState<Theme | null>(null);
 
-  // useEffect va SIEMPRE antes de cualquier return condicional: si quedara
-  // después del `if (pathname.startsWith("/cv")) return null;`, el conteo de
-  // hooks cambiaría entre rutas y React lanzaba "Rendered more hooks than
-  // during the previous render" al navegar desde /cv hacia el inicio.
   useEffect(() => {
-    const current = document.documentElement.getAttribute("data-theme") as Theme | null;
+    const current = document.documentElement.getAttribute("data-theme");
     setTheme(current === "dark" ? "dark" : "light");
   }, []);
-
-  if (pathname.startsWith("/cv")) return null;
 
   const toggle = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
@@ -32,25 +23,30 @@ export function ThemeToggle() {
     try {
       window.localStorage.setItem("theme", next);
     } catch {
-      // localStorage puede fallar (modo privado, cuotas); el toggle sigue
-      // funcionando en memoria para esta sesión.
+      // modo privado: el cambio vale para esta sesión.
     }
   };
+
+  const label = theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
 
   return (
     <button
       type="button"
       onClick={toggle}
+      aria-label={label}
+      title={label}
       suppressHydrationWarning
-      aria-label={theme === "dark" ? "Cambiar a modo día" : "Cambiar a modo noche"}
-      className="flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-signal hover:text-signal"
+      className={`theme-toggle ${className}`}
+      data-theme-state={theme ?? "light"}
     >
-      <span
-        suppressHydrationWarning
-        aria-hidden
-        className={`h-1.5 w-1.5 rounded-full ${theme === "dark" ? "bg-signal" : "bg-ink-faint"}`}
-      />
-      <span suppressHydrationWarning>{theme === "dark" ? "Oscuro" : "Claro"}</span>
+      {/* Se muestra el tema al que se cambia: luna en claro, sol en oscuro. */}
+      <svg className="theme-toggle-moon" viewBox="0 0 24 24" aria-hidden>
+        <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+      </svg>
+      <svg className="theme-toggle-sun" viewBox="0 0 24 24" aria-hidden>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+      </svg>
     </button>
   );
 }

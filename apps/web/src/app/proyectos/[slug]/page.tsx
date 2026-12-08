@@ -1,20 +1,21 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 import type { Metadata } from "next";
 import { connectDB } from "@/lib/db";
 import { Project } from "@portafolio/models";
 import { ProjectViewTracker } from "@/components/analytics/ProjectViewTracker";
 import { IconExternal } from "@/components/voice/icons";
-import { KnowledgeSphere } from "@/components/home/KnowledgeSphere";
+import { Orb } from "@/components/voice/Orb";
 
 // Lee Mongoose directo (igual que la home): debe reflejar ediciones del
 // dashboard sin esperar a un rebuild.
 export const dynamic = "force-dynamic";
 
 const STATUS_LABELS: Record<string, string> = {
-  completed: "completado",
-  "in-progress": "en progreso",
-  archived: "archivado",
+  completed: "Completado",
+  "in-progress": "En progreso",
+  archived: "Archivado",
 };
 
 async function getProject(slug: string) {
@@ -36,77 +37,99 @@ export default async function ProjectDetailPage({ params }: { params: { slug: st
     <main className="project-detail-page studio-project-page mx-auto max-w-3xl px-6 py-16">
       <ProjectViewTracker slug={project.slug} />
 
-      <nav className="studio-project-nav" aria-label="Navegación del proyecto">
-        <Link href="/" className="portfolio-logo">N<span>·</span>U</Link>
-        <div><Link href="/#proyectos">Trabajo</Link><Link href="/chat">Chat</Link></div>
-      </nav>
+      <SiteHeader page="project" />
 
-      <Link
-        href="/#proyectos"
-        className="text-xs font-semibold uppercase tracking-wide text-ink-faint transition-colors hover:text-signal"
-      >
-        ← volver a proyectos
-      </Link>
+      <article className="pd">
+        <Link href="/#proyectos" className="pd-back">
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+          Todos los proyectos
+        </Link>
 
-      <div className="project-detail-hero"><div className={`project-detail-visual ${project.images?.[0] ? "has-project-image" : "is-generative"}`} aria-hidden>{project.images?.[0] ? <img src={project.images[0]} alt="" /> : <KnowledgeSphere />}<div className="project-visual-overlay" /><span>LIVE SYSTEM / {String(project.viewCount).padStart(2, "0")}</span></div><div className="project-detail-copy"><p className="project-detail-kicker">Proyecto · {project.status === "completed" ? "completado" : "en construcción"}</p><h1>{project.title}</h1><p>{project.summary}</p></div></div>
-
-      <div className="project-meta mt-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
-        <span
-          className={`h-1.5 w-1.5 rounded-full ${
-            project.status === "completed" ? "led-dot bg-signal" : "border border-ink-faint"
-          }`}
-        />
-        {STATUS_LABELS[project.status] ?? project.status} · {project.viewCount} vistas
-      </div>
-
-      <div className="project-tech mt-4 flex flex-wrap gap-1.5">
-        {project.technologies.map((t: string) => (
-          <span key={t} className="rounded-sm bg-console px-2 py-0.5 text-xs text-ink-muted">
-            {t}
+        <header className="pd-head">
+          <span className={`pd-status is-${project.status}`}>
+            <i aria-hidden />
+            {STATUS_LABELS[project.status] ?? project.status}
           </span>
-        ))}
-      </div>
+          <h1>{project.title}</h1>
+          {project.summary && <p className="pd-lead">{project.summary}</p>}
+          {(project.liveUrl || project.repoUrl) && (
+            <div className="pd-actions">
+              {project.liveUrl && (
+                <a href={project.liveUrl} target="_blank" rel="noreferrer" className="pd-btn pd-btn-primary">
+                  Ver en vivo
+                  <IconExternal className="h-4 w-4" />
+                </a>
+              )}
+              {project.repoUrl && (
+                <a href={project.repoUrl} target="_blank" rel="noreferrer" className="pd-btn">
+                  Repositorio
+                  <IconExternal className="h-4 w-4" />
+                </a>
+              )}
+            </div>
+          )}
+        </header>
 
-      <div className="project-actions mt-5 flex gap-4 text-sm font-semibold">
-        {project.liveUrl && (
-          <a
-            href={project.liveUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-signal hover:underline"
-          >
-            <IconExternal className="h-4 w-4" />
-            Ver en vivo
-          </a>
+        {project.images?.[0] && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={project.images[0]} alt={project.title} className="pd-cover" />
         )}
-        {project.repoUrl && (
-          <a
-            href={project.repoUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-signal hover:underline"
-          >
-            <IconExternal className="h-4 w-4" />
-            Repositorio
-          </a>
-        )}
-      </div>
 
-      {project.images?.length > 0 && (
-        <div className="project-gallery mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {project.images.map((src: string) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={src} src={src} alt={project.title} className="w-full rounded-sm border border-line object-cover" />
-          ))}
+        <div className="pd-body">
+          <section className="pd-description">
+            <h2>Sobre el proyecto</h2>
+            <p>{project.description || project.summary}</p>
+          </section>
+
+          <aside className="pd-facts" aria-label="Ficha del proyecto">
+            <dl>
+              <div>
+                <dt>Estado</dt>
+                <dd>{STATUS_LABELS[project.status] ?? project.status}</dd>
+              </div>
+              {project.technologies?.length > 0 && (
+                <div>
+                  <dt>Tecnologías</dt>
+                  <dd className="pd-tags">
+                    {project.technologies.map((t: string) => (
+                      <span key={t}>{t}</span>
+                    ))}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>Visitas</dt>
+                <dd>{project.viewCount}</dd>
+              </div>
+            </dl>
+          </aside>
         </div>
-      )}
 
-      <div className="project-description mt-8 whitespace-pre-line leading-relaxed text-ink-muted">{project.description}</div>
+        {project.images?.length > 1 && (
+          <div className="pd-gallery">
+            {project.images.slice(1).map((src: string) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={src} src={src} alt={project.title} />
+            ))}
+          </div>
+        )}
 
-      <footer className="mt-14 flex items-center gap-2 border-t border-line pt-4 text-xs text-ink-faint">
-        <span className="led-dot h-1.5 w-1.5 rounded-full bg-signal" aria-hidden />
-        registro leído desde la base en vivo
-      </footer>
+        <Link
+          href={`/chat?q=${encodeURIComponent(`Cuéntame más sobre el proyecto ${project.title}`)}`}
+          className="pd-ask"
+        >
+          <Orb size={44} />
+          <span className="pd-ask-text">
+            <strong>¿Quieres saber más de este proyecto?</strong>
+            <span>Pregúntale a Neidev cómo se construyó, qué decisiones se tomaron o qué stack usa.</span>
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </Link>
+      </article>
     </main>
   );
 }

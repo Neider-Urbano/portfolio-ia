@@ -27,7 +27,7 @@ export function ResumeLink({ href, label = "Ver CV" }: { href: string; label?: s
       target="_blank"
       rel="noreferrer"
       onClick={handleClick}
-      className="rounded-full border border-line-strong px-5 py-2.5 text-sm font-semibold text-ink-muted transition-colors hover:border-signal hover:text-signal"
+      className="nx-btn nx-btn-ghost"
     >
       {label}
     </a>

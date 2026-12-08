@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import toast from "react-hot-toast";
+import { AdminPageHead, ChipPreview, Field, FormCard, SaveBar, Switch, inputClass } from "@/components/admin/FormKit";
 
 interface PreferenceFormState {
   favoriteFootballTeamsText: string;
@@ -25,17 +26,20 @@ const emptyState: PreferenceFormState = {
   dailyToolsText: "",
 };
 
-const inputClass =
-  "w-full rounded-sm border border-line bg-console px-3 py-2 text-sm text-ink outline-none focus:border-signal";
+const toList = (text: string) =>
+  text
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
 
 /**
- * A diferencia de /admin/perfil, nada de lo que se carga acá sale nunca al
- * home, a /cv, a /api/resume ni a ninguna tool MCP — Preference vive en su
- * propia colección que solo esta página lee y escribe (ver
+ * Nada de lo que se carga acá sale al home, a /cv, a /api/resume ni al chat
+ * público — Preference vive en su propia colección (ver
  * @portafolio/models/Preference.ts y /api/admin/preferences/route.ts).
  */
 export default function AdminPreferenciasPage() {
   const [form, setForm] = useState<PreferenceFormState>(emptyState);
+  const [initial, setInitial] = useState<PreferenceFormState>(emptyState);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -45,7 +49,7 @@ export default function AdminPreferenciasPage() {
       const data = await res.json();
       const p = data.item;
       if (p) {
-        setForm({
+        const loaded: PreferenceFormState = {
           favoriteFootballTeamsText: (p.favoriteFootballTeams ?? []).join(", "),
           favoriteMusicGenresText: (p.favoriteMusicGenres ?? []).join(", "),
           favoriteFoodsText: (p.favoriteFoods ?? []).join(", "),
@@ -54,45 +58,39 @@ export default function AdminPreferenciasPage() {
           desiredSalary: p.desiredSalary ?? "",
           prefersRemoteWork: !!p.prefersRemoteWork,
           dailyToolsText: (p.dailyTools ?? []).join(", "),
-        });
+        };
+        setForm(loaded);
+        setInitial(loaded);
       }
       setLoading(false);
     })();
   }, []);
 
-  const handleChange = <K extends keyof PreferenceFormState>(field: K, value: PreferenceFormState[K]) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  };
+  const set = (field: keyof PreferenceFormState) => (e: { target: { value: string } }) =>
+    setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
 
-    const toList = (text: string) =>
-      text
-        .split(",")
-        .map((v) => v.trim())
-        .filter(Boolean);
-
-    const payload = {
-      favoriteFootballTeams: toList(form.favoriteFootballTeamsText),
-      favoriteMusicGenres: toList(form.favoriteMusicGenresText),
-      favoriteFoods: toList(form.favoriteFoodsText),
-      maritalStatus: form.maritalStatus,
-      socioeconomicStratum: form.socioeconomicStratum ? Number(form.socioeconomicStratum) : undefined,
-      desiredSalary: form.desiredSalary,
-      prefersRemoteWork: form.prefersRemoteWork,
-      dailyTools: toList(form.dailyToolsText),
-    };
-
     const res = await fetch("/api/admin/preferences", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        favoriteFootballTeams: toList(form.favoriteFootballTeamsText),
+        favoriteMusicGenres: toList(form.favoriteMusicGenresText),
+        favoriteFoods: toList(form.favoriteFoodsText),
+        maritalStatus: form.maritalStatus,
+        socioeconomicStratum: form.socioeconomicStratum ? Number(form.socioeconomicStratum) : undefined,
+        desiredSalary: form.desiredSalary,
+        prefersRemoteWork: form.prefersRemoteWork,
+        dailyTools: toList(form.dailyToolsText),
+      }),
     });
 
     setSaving(false);
     if (res.ok) {
+      setInitial(form);
       toast.success("Preferencias actualizadas");
     } else {
       toast.error("Ocurrió un error al guardar");
@@ -102,106 +100,63 @@ export default function AdminPreferenciasPage() {
   if (loading) return <p className="font-mono text-sm text-ink-faint">Cargando…</p>;
 
   return (
-    <div className="max-w-2xl">
-      <h1 className="mb-1 font-mono text-xl font-semibold text-ink">Preferencias</h1>
-      <p className="mb-6 text-sm text-ink-muted">
-        Privado — solo vos ves esto acá. Nunca se muestra en el home, en /cv, ni el chat de IA puede contarlo.
-      </p>
+    <div className="adm-page">
+      <AdminPageHead
+        title="Preferencias"
+        description="Contexto personal para que Neidev privado te ayude con postulaciones. Nunca se muestra en el portafolio ni en el chat público."
+        badge="Privado"
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <Field label="Equipos de fútbol preferidos (separados por coma)">
-          <input
-            value={form.favoriteFootballTeamsText}
-            onChange={(e) => handleChange("favoriteFootballTeamsText", e.target.value)}
-            placeholder="Millonarios, Real Madrid"
-            className={inputClass}
-          />
-        </Field>
-
-        <Field label="Géneros musicales preferidos (separados por coma)">
-          <input
-            value={form.favoriteMusicGenresText}
-            onChange={(e) => handleChange("favoriteMusicGenresText", e.target.value)}
-            placeholder="Reggaetón, Rock, Vallenato"
-            className={inputClass}
-          />
-        </Field>
-
-        <Field label="Comidas preferidas (separadas por coma)">
-          <input
-            value={form.favoriteFoodsText}
-            onChange={(e) => handleChange("favoriteFoodsText", e.target.value)}
-            placeholder="Bandeja paisa, Sushi"
-            className={inputClass}
-          />
-        </Field>
-
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Estado civil">
-            <input
-              value={form.maritalStatus}
-              onChange={(e) => handleChange("maritalStatus", e.target.value)}
-              placeholder="Soltero, casado…"
-              className={inputClass}
-            />
+      <form onSubmit={handleSubmit} className="adm-form">
+        <FormCard title="Trabajo" description="Lo que más preguntan en una vacante.">
+          <Field label="Salario esperado">
+            <input value={form.desiredSalary} onChange={set("desiredSalary")} placeholder="$4.000.000 - $6.000.000 COP" className={inputClass} />
           </Field>
-          <Field label="Estrato socioeconómico (1-6)">
-            <input
-              type="number"
-              min={1}
-              max={6}
-              value={form.socioeconomicStratum}
-              onChange={(e) => handleChange("socioeconomicStratum", e.target.value)}
-              className={inputClass}
-            />
+          <Field label="Herramientas del día a día" hint="Separadas por coma.">
+            <input value={form.dailyToolsText} onChange={set("dailyToolsText")} placeholder="VS Code, Slack, Jira, Postman" className={inputClass} />
+            <ChipPreview text={form.dailyToolsText} />
           </Field>
-        </div>
-
-        <Field label="Salario esperado">
-          <input
-            value={form.desiredSalary}
-            onChange={(e) => handleChange("desiredSalary", e.target.value)}
-            placeholder="$4.000.000 - $6.000.000 COP"
-            className={inputClass}
-          />
-        </Field>
-
-        <label className="flex items-center gap-2 text-sm text-ink">
-          <input
-            type="checkbox"
+          <Switch
             checked={form.prefersRemoteWork}
-            onChange={(e) => handleChange("prefersRemoteWork", e.target.checked)}
-            className="h-4 w-4 accent-signal"
+            onChange={(v) => setForm((prev) => ({ ...prev, prefersRemoteWork: v }))}
+            label="Prefiero trabajo remoto"
+            description="Neidev privado lo tendrá en cuenta al responder sobre modalidad."
           />
-          Prefiero oportunidades remotas
-        </label>
+        </FormCard>
 
-        <Field label="Herramientas que uso a diario en mi trabajo (separadas por coma)">
-          <input
-            value={form.dailyToolsText}
-            onChange={(e) => handleChange("dailyToolsText", e.target.value)}
-            placeholder="VS Code, Slack, Jira, Postman, Notion"
-            className={inputClass}
-          />
-        </Field>
+        <FormCard title="Datos personales" description="Algunos formularios de empleo los piden.">
+          <Field label="Estado civil">
+            <input value={form.maritalStatus} onChange={set("maritalStatus")} placeholder="Soltero, casado…" className={inputClass} />
+          </Field>
+          <Field label="Estrato socioeconómico">
+            <select value={form.socioeconomicStratum} onChange={set("socioeconomicStratum")} className={inputClass}>
+              <option value="">Sin especificar</option>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={String(n)}>
+                  Estrato {n}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </FormCard>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-sm border border-signal bg-signal-soft px-5 py-2.5 font-mono text-xs uppercase tracking-wide text-signal transition-colors hover:bg-signal hover:text-console disabled:opacity-40"
-        >
-          {saving ? "Guardando…" : "Guardar cambios"}
-        </button>
+        <FormCard title="Gustos" description="Para preguntas tipo “cuéntanos algo de ti”.">
+          <Field label="Equipos de fútbol" hint="Separados por coma." wide>
+            <input value={form.favoriteFootballTeamsText} onChange={set("favoriteFootballTeamsText")} placeholder="Millonarios, Real Madrid" className={inputClass} />
+            <ChipPreview text={form.favoriteFootballTeamsText} />
+          </Field>
+          <Field label="Música" hint="Separados por coma." wide>
+            <input value={form.favoriteMusicGenresText} onChange={set("favoriteMusicGenresText")} placeholder="Rock, Vallenato" className={inputClass} />
+            <ChipPreview text={form.favoriteMusicGenresText} />
+          </Field>
+          <Field label="Comidas" hint="Separadas por coma." wide>
+            <input value={form.favoriteFoodsText} onChange={set("favoriteFoodsText")} placeholder="Bandeja paisa, Sushi" className={inputClass} />
+            <ChipPreview text={form.favoriteFoodsText} />
+          </Field>
+        </FormCard>
+
+        <SaveBar saving={saving} dirty={JSON.stringify(form) !== JSON.stringify(initial)} />
       </form>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-ink-faint">{label}</span>
-      {children}
-    </label>
   );
 }

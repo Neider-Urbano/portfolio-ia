@@ -46,3 +46,18 @@ export async function PUT(req: NextRequest) {
   const item = await Profile.findOneAndUpdate({}, data, { new: true, upsert: true });
   return NextResponse.json({ item });
 }
+
+// Guardado parcial: Perfil público y Mi cuenta editan campos distintos del
+// mismo documento; cada uno manda solo los suyos sin pisar los del otro.
+export async function PATCH(req: NextRequest) {
+  if (!(await requireAdmin())) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+
+  const parsed = profileSchema.partial().safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+  await connectDB();
+  const data: Record<string, unknown> = { ...parsed.data };
+  if ("birthDate" in parsed.data) data.birthDate = parsed.data.birthDate || null;
+  const item = await Profile.findOneAndUpdate({}, data, { new: true, upsert: true });
+  return NextResponse.json({ item });
+}

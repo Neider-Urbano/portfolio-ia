@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatChannel } from "@portafolio/models";
 import { getSessionId } from "@/lib/session";
 import { resolveCommand, helpText } from "@/lib/chat-commands";
@@ -19,6 +19,21 @@ export interface ChatMessage {
   // descarta si el backend cambió de proveedor a mitad de la respuesta).
   pending?: boolean;
 }
+
+export interface Conversation {
+  id: string;
+  title: string;
+  updatedAt: number;
+  messages: ChatMessage[];
+}
+
+interface StoredChats {
+  activeId: string;
+  items: Conversation[];
+}
+
+const MAX_CONVERSATIONS = 20;
+const MAX_MESSAGES = 40;
 
 /**
  * Extrae imágenes mostrables de un resultado de tool crudo. Cubre las dos
@@ -57,7 +72,94 @@ export function useChat(channel: ChatChannel = "public") {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const sessionIdRef = useRef<string>();
+  const restoredRef = useRef(false);
+  const activeIdRef = useRef("");
+  const [activeId, setActiveIdState] = useState("");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const storageKey = `portafolio_chats_${channel}`;
+
+  const setActiveId = (id: string) => {
+    activeIdRef.current = id;
+    setActiveIdState(id);
+  };
+
+  // Restaura el historial de conversaciones (localStorage) y abre la última activa.
+  useEffect(() => {
+    let items: Conversation[] = [];
+    let savedActive = "";
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const data = JSON.parse(raw) as StoredChats;
+        items = Array.isArray(data.items) ? data.items : [];
+        savedActive = data.activeId ?? "";
+      }
+    } catch {
+      // JSON corrupto o storage bloqueado: se arranca vacío.
+    }
+    const active = items.find((c) => c.id === savedActive);
+    setConversations(items);
+    setActiveId(active ? active.id : crypto.randomUUID());
+    if (active) setMessages(active.messages);
+    restoredRef.current = true;
+  }, [storageKey]);
+
+  // Cada cambio de la conversación activa (ya terminado el streaming) se
+  // guarda en el historial; las conversaciones vacías no se listan.
+  useEffect(() => {
+    if (!restoredRef.current || isLoading || messages.length === 0) return;
+    const id = activeIdRef.current;
+    const firstQuestion = messages.find((m) => m.role === "user")?.content ?? "Conversación";
+    setConversations((prev) => {
+      const existing = prev.find((c) => c.id === id);
+      const entry: Conversation = {
+        id,
+        title: existing?.title ?? firstQuestion.slice(0, 60),
+        updatedAt: Date.now(),
+        messages: messages.filter((m) => !m.pending).slice(-MAX_MESSAGES),
+      };
+      return [entry, ...prev.filter((c) => c.id !== id)].slice(0, MAX_CONVERSATIONS);
+    });
+  }, [messages, isLoading]);
+
+  useEffect(() => {
+    if (!restoredRef.current || !activeId) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ activeId, items: conversations } satisfies StoredChats));
+    } catch {
+      // cuota llena / modo privado: el historial sigue en memoria.
+    }
+  }, [conversations, activeId, storageKey]);
+
+  /** Abre una conversación vacía; la anterior queda en el historial. */
+  const newConversation = useCallback(() => {
+    if (isLoading) return;
+    setActiveId(crypto.randomUUID());
+    setMessages([]);
+  }, [isLoading]);
+
+  const selectConversation = useCallback(
+    (id: string) => {
+      if (isLoading) return;
+      const conv = conversations.find((c) => c.id === id);
+      if (!conv) return;
+      setActiveId(conv.id);
+      setMessages(conv.messages);
+    },
+    [conversations, isLoading]
+  );
+
+  const deleteConversation = useCallback(
+    (id: string) => {
+      if (isLoading) return;
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+      if (id === activeIdRef.current) {
+        setActiveId(crypto.randomUUID());
+        setMessages([]);
+      }
+    },
+    [isLoading]
+  );
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -87,7 +189,10 @@ export function useChat(channel: ChatChannel = "public") {
         text = command.prompt;
       }
 
-      if (!sessionIdRef.current) sessionIdRef.current = getSessionId();
+      // Cada conversación tiene su propia sesión en el servidor (su propio
+      // contexto); el prefijo del visitante mantiene la correlación con analíticas.
+      if (!activeIdRef.current) setActiveId(crypto.randomUUID());
+      const sessionId = `${getSessionId()}:${activeIdRef.current}`;
 
       // No se manda `history`: el servidor reconstruye el historial desde
       // ChatLog (sessionId + channel). Mandarlo desde acá sería confiar en el
@@ -102,7 +207,7 @@ export function useChat(channel: ChatChannel = "public") {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId: sessionIdRef.current, message: text, channel }),
+          body: JSON.stringify({ sessionId, message: text, channel }),
         });
 
         if (!res.ok) {
@@ -210,5 +315,15 @@ export function useChat(channel: ChatChannel = "public") {
     [messages, isLoading, channel]
   );
 
-  return { messages, status, isLoading, sendMessage };
+  return {
+    messages,
+    status,
+    isLoading,
+    sendMessage,
+    conversations,
+    activeId,
+    newConversation,
+    selectConversation,
+    deleteConversation,
+  };
 }

@@ -15,7 +15,12 @@ export async function connectDB(): Promise<typeof mongoose> {
   if (!uri) throw new Error("MONGODB_URI no está definido");
 
   if (!global._mongooseConn) {
-    global._mongooseConn = mongoose.connect(uri);
+    // Si la conexión falla, se descarta la promesa: si no, quedaría cacheada
+    // rechazada y TODAS las requests siguientes fallarían hasta reiniciar.
+    global._mongooseConn = mongoose.connect(uri).catch((err) => {
+      global._mongooseConn = undefined;
+      throw err;
+    });
   }
   return global._mongooseConn;
 }

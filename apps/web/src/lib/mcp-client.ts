@@ -7,7 +7,9 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
  * simétrico con el servidor) — evita mantener estado de sesión MCP entre
  * invocaciones serverless de Next.js.
  */
-export async function withMcpClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+export type McpScope = "public" | "owner";
+
+export async function withMcpClient<T>(fn: (client: Client) => Promise<T>, scope: McpScope = "public"): Promise<T> {
   const serverUrl = process.env.MCP_SERVER_URL;
   // El chat manda la key de scope PÚBLICO si existe: con ella el servidor MCP
   // ni siquiera registra las tools reservadas al dueño (escritura y
@@ -17,7 +19,9 @@ export async function withMcpClient<T>(fn: (client: Client) => Promise<T>): Prom
   // única barrera, como antes). Se usa `||` y no `??`: una variable definida
   // pero vacía cuenta como no definida, para que un .env a medio cargar no
   // rompa el chat mandando una key en blanco.
-  const apiKey = process.env.MCP_PUBLIC_API_KEY || process.env.MCP_API_KEY;
+  // "owner" solo lo pide el canal privado del admin (sesión verificada en /api/chat).
+  const apiKey =
+    scope === "owner" ? process.env.MCP_API_KEY : process.env.MCP_PUBLIC_API_KEY || process.env.MCP_API_KEY;
   if (!serverUrl) throw new Error("MCP_SERVER_URL no está definido");
 
   const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
@@ -42,18 +46,18 @@ export interface McpToolSummary {
   inputSchema: unknown;
 }
 
-export async function listMcpTools(): Promise<McpToolSummary[]> {
+export async function listMcpTools(scope: McpScope = "public"): Promise<McpToolSummary[]> {
   return withMcpClient(async (client) => {
     const { tools } = await client.listTools();
     return tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
-  });
+  }, scope);
 }
 
-export async function callMcpTool(name: string, args: Record<string, unknown>): Promise<string> {
+export async function callMcpTool(name: string, args: Record<string, unknown>, scope: McpScope = "public"): Promise<string> {
   return withMcpClient(async (client) => {
     const result = await client.callTool({ name, arguments: args });
     const content = result.content as Array<{ type: string; text?: string }>;
     const textPart = content.find((c) => c.type === "text");
     return textPart?.text ?? JSON.stringify(result);
-  });
+  }, scope);
 }

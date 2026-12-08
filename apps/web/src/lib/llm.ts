@@ -20,7 +20,7 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.6-flash";
 // (runOpenAiCompatibleTurn) en vez de duplicar la lógica por proveedor.
 // Ambos son opcionales: sin su API key, el proveedor queda deshabilitado y
 // la cadena simplemente lo salta — no rompe nada para quien no las cargó.
-// Orden de la cadena: Gemini → OpenRouter → Groq (ver `fallbacks` en
+// Orden de la cadena: Gemini → OpenRouter → Groq → Cerebras → Mistral (ver `fallbacks` en
 // runChatTurn, que es lo que realmente decide el orden de intento).
 const openrouter = process.env.OPENROUTER_API_KEY
   ? new OpenAI({
@@ -53,6 +53,16 @@ const groq = process.env.GROQ_API_KEY
 // el mensaje de error final. Alternativas gratuitas vía env var si hiciera
 // falta: "qwen/qwen3.8-27b" o "openai/gpt-oss-20b".
 const GROQ_MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-120b";
+
+// Respaldos extra con free tier propio (cuota diaria independiente de las
+// anteriores). Igual que los otros: sin API key quedan deshabilitados.
+// Los slugs cambian seguido; si alguno deja de existir, se sobreescribe por env.
+const compatClient = (apiKey: string | undefined, baseURL: string) =>
+  apiKey ? new OpenAI({ apiKey, baseURL }) : null;
+const cerebras = compatClient(process.env.CEREBRAS_API_KEY, "https://api.cerebras.ai/v1");
+const CEREBRAS_MODEL = process.env.CEREBRAS_MODEL ?? "gpt-oss-120b";
+const mistral = compatClient(process.env.MISTRAL_API_KEY, "https://api.mistral.ai/v1");
+const MISTRAL_MODEL = process.env.MISTRAL_MODEL ?? "mistral-small-latest";
 
 // Timeout por llamada al modelo: si un proveedor se cuelga (no tira error,
 // solo deja de responder), AbortSignal lo aborta y ese intento cae al
@@ -154,11 +164,13 @@ interface McpToolInfo {
 interface TurnParams {
   messages: ChatTurnMessage[];
   systemPrompt: string;
+  /** Solo el canal privado (ya verificado como admin en la API route) puede usar las tools de escritura y get_full_profile. */
+  allowPrivateTools?: boolean;
 }
 
 /**
  * Punto de entrada único que usa la API route. Cadena de respaldo, en orden:
- * Gemini → OpenRouter → Groq. Cada salto ocurre solo si el anterior tira una
+ * Gemini → OpenRouter → Groq → Cerebras → Mistral. Cada salto ocurre solo si el anterior tira una
  * excepción (cuota agotada, error 5xx, timeout, lo que sea) y el siguiente
  * proveedor tiene su API key configurada; si no hay ninguno disponible más
  * que el que falló, se devuelve un mensaje honesto en vez de romper el
@@ -196,8 +208,9 @@ const PUBLIC_CHAT_EXCLUDED_TOOLS = new Set([
 export async function* runChatTurn(
   params: TurnParams,
 ): AsyncGenerator<ChatEvent> {
-  const mcpTools = (await listMcpTools()).filter(
-    (t) => !PUBLIC_CHAT_EXCLUDED_TOOLS.has(t.name),
+  const scope = params.allowPrivateTools ? "owner" : "public";
+  const mcpTools = (await listMcpTools(scope)).filter(
+    (t) => params.allowPrivateTools || !PUBLIC_CHAT_EXCLUDED_TOOLS.has(t.name),
   );
 
   if (params.messages.length === 0) {
@@ -208,7 +221,12 @@ export async function* runChatTurn(
   const fallbacks: { name: string; client: OpenAI | null; model: string }[] = [
     { name: "OpenRouter", client: openrouter, model: OPENROUTER_MODEL },
     { name: "Groq", client: groq, model: GROQ_MODEL },
+    { name: "Cerebras", client: cerebras, model: CEREBRAS_MODEL },
+    { name: "Mistral", client: mistral, model: MISTRAL_MODEL },
   ];
+  // Resumen de por qué falló cada proveedor, para ver en una sola línea de
+  // log qué pasó cuando el visitante recibe el mensaje de error.
+  const failures: string[] = [];
 
   try {
     yield* withProvider(
@@ -219,10 +237,14 @@ export async function* runChatTurn(
     return;
   } catch (err) {
     console.error(`[llm] Gemini falló${timeoutHint(err)}:`, err);
+    failures.push(`Gemini: ${errorSummary(err)}`);
   }
 
   for (const fallback of fallbacks) {
-    if (!fallback.client) continue;
+    if (!fallback.client) {
+      failures.push(`${fallback.name}: sin API key`);
+      continue;
+    }
     // El intento anterior pudo dejar deltas a mitad de camino en el stream;
     // se avisa al frontend que los descarte antes de reintentar con otro
     // proveedor, que arma la respuesta desde cero.
@@ -244,9 +266,11 @@ export async function* runChatTurn(
         `[llm] ${fallback.name} (respaldo) también falló${timeoutHint(err)}:`,
         err,
       );
+      failures.push(`${fallback.name}: ${errorSummary(err)}`);
     }
   }
 
+  console.error(`[llm] Todos los proveedores fallaron → ${failures.join(" | ")}`);
   yield {
     type: "final",
     text: "Estoy teniendo problemas para responder en este momento — intenta de nuevo en unos segundos.",
@@ -366,6 +390,7 @@ async function* runGeminiTurn(
       const result = await runTool(
         name,
         (call.args ?? {}) as Record<string, unknown>,
+        params.allowPrivateTools,
       );
       // Se reenvía al frontend además de al modelo: permite que el chat
       // muestre imágenes reales (galería, detalle de proyecto) en vez de
@@ -527,7 +552,7 @@ async function* runOpenAiCompatibleTurn(
         args = {};
       }
 
-      const result = await runTool(name, args);
+      const result = await runTool(name, args, params.allowPrivateTools);
       if (result.publish)
         yield { type: "tool_result", tool: name, data: result.value };
       messages.push({
@@ -562,6 +587,12 @@ async function* withProvider(
 }
 
 /** Deja claro en el log cuando un fallo fue en realidad un timeout. */
+function errorSummary(err: unknown): string {
+  if (!(err instanceof Error)) return String(err).slice(0, 160);
+  const status = (err as { status?: number }).status;
+  return `${status ? `${status} ` : ""}${err.message}`.slice(0, 160);
+}
+
 function timeoutHint(err: unknown): string {
   if (!(err instanceof Error)) return "";
   // TimeoutError/AbortError vienen del AbortSignal de Gemini. El abort del
@@ -588,9 +619,10 @@ function timeoutHint(err: unknown): string {
 async function runTool(
   name: string,
   args: Record<string, unknown>,
+  owner = false,
 ): Promise<{ value: unknown; publish: boolean }> {
   try {
-    const resultText = await callMcpTool(name, args);
+    const resultText = await callMcpTool(name, args, owner ? "owner" : "public");
     return { value: JSON.parse(resultText), publish: true };
   } catch (err) {
     return {
